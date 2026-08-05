@@ -875,7 +875,12 @@ require('lazy').setup({
         -- <c-k>: Toggle signature help
         --
         -- See :h blink-cmp-config-keymap for defining your own keymap
-        preset = 'default',
+        -- 'enter': <CR> accepts the selected item when the menu is open,
+        -- and inserts a normal newline otherwise. <C-y> also still accepts.
+        preset = 'enter',
+        -- NOTE: <C-CR> only works in terminals that support the kitty keyboard
+        -- protocol (kitty, WezTerm, Ghostty). In Terminal.app / iTerm2 / tmux
+        -- without it, Ctrl+Enter arrives as a plain <CR>.
         ['<C-CR>'] = { 'accept', 'fallback' },
 
         -- For more advanced Luasnip keymaps (e.g. selecting choice nodes, expansion) see:
