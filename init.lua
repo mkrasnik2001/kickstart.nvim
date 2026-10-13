@@ -687,7 +687,7 @@ require('lazy').setup({
         --    https://github.com/pmizio/typescript-tools.nvim
         --
         -- But for many setups, the LSP (`ts_ls`) will work just fine
-        -- ts_ls = {},
+        ts_ls = {}, -- TypeScript / JavaScript (Mason: typescript-language-server)
         pylsp = {
           on_init = function(client)
             local cwd = vim.fn.getcwd()
@@ -709,7 +709,16 @@ require('lazy').setup({
           end,
           settings = {
             pylsp = {
+              -- pylsp shells out to `black` to pretty-print every signature it
+              -- shows (hover, signature help, completion docs). That spawns a
+              -- process per request and floods ~/.local/state/nvim/lsp.log.
+              -- `vim.NIL` is sent as JSON null, which disables it.
+              signature = { formatter = vim.NIL },
               plugins = {
+                -- Let jedi do fuzzy matching too, so e.g. `osp` finds `os.path`
+                -- style candidates the way VS Code does.
+                jedi_completion = { enabled = true, fuzzy = true, include_params = true },
+                jedi_signature_help = { enabled = true },
                 pyflakes = { enabled = false },
                 pycodestyle = { enabled = false },
                 autopep8 = { enabled = false },
@@ -733,13 +742,15 @@ require('lazy').setup({
       -- You can press `g?` for help in this menu.
       -- These server keys don't map cleanly to Mason package names, so we
       -- install them explicitly below instead of deriving them from `servers`.
-      local skip_auto_install = { pylsp = true, buf_ls = true }
+      local skip_auto_install = { pylsp = true, buf_ls = true, ts_ls = true }
       local ensure_installed = vim.tbl_filter(function(name) return not skip_auto_install[name] end, vim.tbl_keys(servers or {}))
       vim.list_extend(ensure_installed, {
         'lua-language-server', -- Lua Language server
         'stylua',              -- Used to format Lua code
         'python-lsp-server',   -- Python LSP (Mason name for pylsp)
         'buf',                 -- Protobuf LSP (buf_ls) + formatter (buf format)
+        'typescript-language-server', -- TypeScript / JavaScript LSP (ts_ls)
+        'prettier',            -- JS/TS formatter
         -- You can add other tools here that you want Mason to install
       })
 
@@ -816,6 +827,11 @@ require('lazy').setup({
         --
         -- You can use 'stop_after_first' to run the first available formatter from the list
         -- javascript = { "prettierd", "prettier", stop_after_first = true },
+        javascript = { 'prettier' },
+        javascriptreact = { 'prettier' },
+        typescript = { 'prettier' },
+        typescriptreact = { 'prettier' },
+        json = { 'prettier' },
       },
     },
   },
@@ -875,13 +891,9 @@ require('lazy').setup({
         -- <c-k>: Toggle signature help
         --
         -- See :h blink-cmp-config-keymap for defining your own keymap
-        -- 'enter': <CR> accepts the selected item when the menu is open,
-        -- and inserts a normal newline otherwise. <C-y> also still accepts.
-        preset = 'enter',
-        -- NOTE: <C-CR> only works in terminals that support the kitty keyboard
-        -- protocol (kitty, WezTerm, Ghostty). In Terminal.app / iTerm2 / tmux
-        -- without it, Ctrl+Enter arrives as a plain <CR>.
-        ['<C-CR>'] = { 'accept', 'fallback' },
+        -- 'super-tab': <Tab> accepts the selected item (or jumps in a snippet);
+        -- <CR> always inserts a newline. <C-y> also still accepts.
+        preset = 'super-tab',
 
         -- For more advanced Luasnip keymaps (e.g. selecting choice nodes, expansion) see:
         --    https://github.com/L3MON4D3/LuaSnip?tab=readme-ov-file#keymaps
@@ -894,9 +906,17 @@ require('lazy').setup({
       },
 
       completion = {
-        -- By default, you may press `<c-space>` to show the documentation.
-        -- Optionally, set `auto_show = true` to show the documentation after a delay.
-        documentation = { auto_show = false, auto_show_delay_ms = 500 },
+        -- Show the docs window next to the selected item automatically (VS Code style).
+        -- `<c-space>` still toggles it manually.
+        documentation = { auto_show = true, auto_show_delay_ms = 250 },
+        -- Preview the selected item inline as dimmed "ghost text".
+        ghost_text = { enabled = true },
+        menu = {
+          draw = {
+            -- icon | label (+ description) | kind name, e.g. "󰊕 pathconf(path, name)  Function"
+            columns = { { 'kind_icon' }, { 'label', 'label_description', gap = 1 }, { 'kind' } },
+          },
+        },
       },
 
       sources = {
@@ -1099,13 +1119,18 @@ require('lazy').setup({
   { -- Highlight, edit, and navigate code
     'nvim-treesitter/nvim-treesitter',
     config = function()
-      local filetypes =
+      local parsers =
       { 'bash', 'c', 'diff', 'html', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'vim', 'vimdoc', 'cpp',
-        'python', 'rust', 'toml' }
-      require('nvim-treesitter').install(filetypes)
+        'python', 'rust', 'toml', 'javascript', 'typescript', 'tsx', 'jsdoc', 'json', 'css' }
+      require('nvim-treesitter').install(parsers)
+      -- Filetypes whose names differ from their parser names (e.g. tsx -> typescriptreact)
+      local filetypes = vim.list_extend(vim.deepcopy(parsers), { 'javascriptreact', 'typescriptreact' })
       vim.api.nvim_create_autocmd('FileType', {
         pattern = filetypes,
-        callback = function() vim.treesitter.start() end,
+        callback = function()
+          vim.treesitter.start()
+          vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+        end,
       })
     end,
   },
