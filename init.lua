@@ -688,6 +688,16 @@ require('lazy').setup({
         --
         -- But for many setups, the LSP (`ts_ls`) will work just fine
         ts_ls = {}, -- TypeScript / JavaScript (Mason: typescript-language-server)
+        -- Elixir (Mason: elixir-ls). Needs `elixir` on PATH, so start nvim from
+        -- a shell where mise has activated the project's toolchain.
+        elixirls = {
+          settings = {
+            elixirLS = {
+              dialyzerEnabled = true,
+              fetchDeps = false, -- never run `mix deps.get` behind my back
+            },
+          },
+        },
         pylsp = {
           on_init = function(client)
             local cwd = vim.fn.getcwd()
@@ -742,7 +752,7 @@ require('lazy').setup({
       -- You can press `g?` for help in this menu.
       -- These server keys don't map cleanly to Mason package names, so we
       -- install them explicitly below instead of deriving them from `servers`.
-      local skip_auto_install = { pylsp = true, buf_ls = true, ts_ls = true }
+      local skip_auto_install = { pylsp = true, buf_ls = true, ts_ls = true, elixirls = true }
       local ensure_installed = vim.tbl_filter(function(name) return not skip_auto_install[name] end, vim.tbl_keys(servers or {}))
       vim.list_extend(ensure_installed, {
         'lua-language-server', -- Lua Language server
@@ -751,6 +761,7 @@ require('lazy').setup({
         'buf',                 -- Protobuf LSP (buf_ls) + formatter (buf format)
         'typescript-language-server', -- TypeScript / JavaScript LSP (ts_ls)
         'prettier',            -- JS/TS formatter
+        'elixir-ls',           -- Elixir LSP (elixirls); also formats via `mix format`
         -- You can add other tools here that you want Mason to install
       })
 
@@ -1121,10 +1132,11 @@ require('lazy').setup({
     config = function()
       local parsers =
       { 'bash', 'c', 'diff', 'html', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'vim', 'vimdoc', 'cpp',
-        'python', 'rust', 'toml', 'javascript', 'typescript', 'tsx', 'jsdoc', 'json', 'css' }
+        'python', 'rust', 'toml', 'javascript', 'typescript', 'tsx', 'jsdoc', 'json', 'css',
+        'elixir', 'heex', 'eex' }
       require('nvim-treesitter').install(parsers)
       -- Filetypes whose names differ from their parser names (e.g. tsx -> typescriptreact)
-      local filetypes = vim.list_extend(vim.deepcopy(parsers), { 'javascriptreact', 'typescriptreact' })
+      local filetypes = vim.list_extend(vim.deepcopy(parsers), { 'javascriptreact', 'typescriptreact', 'eelixir' })
       vim.api.nvim_create_autocmd('FileType', {
         pattern = filetypes,
         callback = function()
